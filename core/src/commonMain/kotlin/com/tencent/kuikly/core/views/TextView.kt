@@ -35,6 +35,7 @@ import com.tencent.kuikly.core.layout.MeasureOutput
 import com.tencent.kuikly.core.layout.isUndefined
 import com.tencent.kuikly.core.module.FontModule
 import com.tencent.kuikly.core.views.shadow.TextShadow
+import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
 
 open class TextView : DeclarativeBaseView<TextAttr, TextEvent>(), MeasureFunction {
 
@@ -226,6 +227,10 @@ open class TextView : DeclarativeBaseView<TextAttr, TextEvent>(), MeasureFunctio
             return Size(measureOutputSize.width, outHeight)
 
         }
+    }
+    
+    fun getTextAttr(): TextAttr {
+        return attr
     }
 
 }
