@@ -9,3 +9,8 @@ replace the catalog without changing UI code.
 The initial catalog is explicitly sample integration data, not solved GTO output.
 Production data must include source/version, stack depth, open size, rake model, action
 frequencies, and supported action history.
+
+The page uses a 375dp design width and scales dimensions and typography from the
+available content width. Vertical overflow is handled by the root scroller. Content
+width is capped at 600dp and centered on wider hosts; native safe-area insets are
+applied without scaling.

@@ -13,18 +13,24 @@
 
 ## 构建业务模块
 
-```shell
-./gradlew :aipoker:compileDebugKotlinAndroid
-./gradlew :aipoker:compileKotlinIosSimulatorArm64
-```
-
-小程序业务 Bundle：
+在仓库根目录执行以下命令，一次构建 Android、iOS Simulator 和微信小程序
+Production 产物：
 
 ```shell
-./gradlew :aipoker:packLocalJSBundleDebug \
-  -PpageName=AIPokerHome \
-  -Pkuikly.useLocalKsp=false
+./aipoker/build-all.sh
 ```
+
+也可以只构建指定端：
+
+```shell
+./aipoker/build-all.sh android
+./aipoker/build-all.sh ios
+./aipoker/build-all.sh miniapp
+```
+
+`android` 生成 Debug APK，`ios` 编译 iOS Simulator Arm64 共享代码，
+`miniapp` 生成微信小程序 Production 产物。脚本任一端失败时立即停止并返回
+非零退出码。
 
 平台宿主必须以 `AIPokerHome` 作为首个页面，并只依赖 `:aipoker`，不要依赖
 `:demo`。
@@ -56,7 +62,7 @@ open AIPoker.xcworkspace
 修改 `Podfile` 后应重新执行 `pod install`，不要让 Xcode 使用 JDK 25
 执行 Gradle。
 
-## 微信小程序
+## 微信小程序我
 
 构建小程序 Production 产物：
 
@@ -82,3 +88,19 @@ Bundle，再将以下产物复制到小程序目录：
 
 小程序预览必须使用上述 Production 任务；Development 产物未压缩，
 `aipokerMiniApp.js` 可能超过微信单文件 2MB 限制。
+
+## 跨端屏幕适配约定
+
+`aipoker` 页面统一使用以下适配策略：
+
+- 以 375dp 设计稿宽度为基准，尺寸和字号按内容宽度等比例缩放。
+- 页面根滚动容器使用 `pageViewWidth`、`pageViewHeight` 占满宿主容器；
+  内容只约束宽度，高度由内容自然撑开并纵向滚动。
+- 内容宽度最大为 600dp；更宽的平板、桌面或 Web 窗口居中显示，避免无限放大。
+- `safeAreaInsets` 使用端侧提供的实际值，不参与设计稿比例缩放。
+- 新页面和新增组件应复用同一适配方法，不按屏幕高度缩放，也不要硬编码设备尺寸。
+
+当前基准参数定义在
+`AIPokerHomePage.kt` 的 `DESIGN_WIDTH`、`MAX_CONTENT_WIDTH`、`contentWidth`
+和 `scaled` 中。后续页面如需共用，应将它们提取到 `aipoker` 模块内的公共
+布局工具，而不是复制不同的换算规则。

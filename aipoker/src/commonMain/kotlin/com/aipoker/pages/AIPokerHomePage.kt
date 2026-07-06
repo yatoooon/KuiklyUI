@@ -45,125 +45,131 @@ internal class AIPokerHomePage : Pager() {
                 attr {
                     size(ctx.pageData.pageViewWidth, ctx.pageData.pageViewHeight)
                     showScrollerIndicator(false)
-                    paddingTop(ctx.pageData.safeAreaInsets.top + 18f)
-                    paddingBottom(ctx.pageData.safeAreaInsets.bottom + 24f)
-                    paddingLeft(16f)
-                    paddingRight(16f)
                 }
-                Text {
+                View content@{
                     attr {
-                        text("翻前范围训练")
-                        color(Color.WHITE)
-                        fontSize(26f)
-                        fontWeightBold()
+                        width(ctx.contentWidth)
+                        alignSelfCenter()
+                        paddingTop(ctx.pageData.safeAreaInsets.top + ctx.scaled(18f))
+                        paddingBottom(ctx.pageData.safeAreaInsets.bottom + ctx.scaled(24f))
+                        paddingLeft(ctx.scaled(16f))
+                        paddingRight(ctx.scaled(16f))
                     }
-                }
-                Text {
-                    attr {
-                        text(
-                            "${ctx.selectedTableSize.label} · ${ctx.selectedGameFormat.label} · " +
-                                "${ctx.selectedStackDepth}BB · 示例范围"
-                        )
-                        color(SECONDARY_TEXT)
-                        fontSize(13f)
-                        marginTop(5f)
-                        marginBottom(22f)
+                    Text {
+                        attr {
+                            text("翻前范围训练")
+                            color(Color.WHITE)
+                            fontSize(ctx.scaled(26f))
+                            fontWeightBold()
+                        }
                     }
-                }
+                    Text {
+                        attr {
+                            text(
+                                "${ctx.selectedTableSize.label} · ${ctx.selectedGameFormat.label} · " +
+                                    "${ctx.selectedStackDepth}BB · 示例范围"
+                            )
+                            color(SECONDARY_TEXT)
+                            fontSize(ctx.scaled(13f))
+                            marginTop(ctx.scaled(5f))
+                            marginBottom(ctx.scaled(22f))
+                        }
+                    }
 
-                ctx.parameterCard(this@scroller)
+                    ctx.parameterCard(this@content)
 
-                ctx.sectionTitle(this@scroller, "选择 Hero 位置")
-                View positions@{
-                    attr {
-                        flexDirectionRow()
-                        flexWrapWrap()
-                        marginTop(10f)
-                        marginBottom(20f)
-                    }
-                    TablePosition.values().forEach { position ->
-                        ctx.selectorChip(
-                            parent = this@positions,
-                            title = position.label,
-                            selected = { ctx.selectedPosition == position },
-                            enabled = {
-                                position in PreflopRangeCatalog.availablePositions(ctx.selectedTableSize)
-                            },
-                        ) {
-                            if (position !in PreflopRangeCatalog.availablePositions(ctx.selectedTableSize)) {
-                                return@selectorChip
-                            }
-                            ctx.selectedPosition = position
-                            if (
-                                ctx.selectedSpot !in PreflopRangeCatalog.availableSpots(
-                                    position,
-                                    ctx.selectedTableSize,
-                                )
+                    ctx.sectionTitle(this@content, "选择 Hero 位置")
+                    View positions@{
+                        attr {
+                            flexDirectionRow()
+                            flexWrapWrap()
+                            marginTop(ctx.scaled(10f))
+                            marginBottom(ctx.scaled(20f))
+                        }
+                        TablePosition.values().forEach { position ->
+                            ctx.selectorChip(
+                                parent = this@positions,
+                                title = position.label,
+                                selected = { ctx.selectedPosition == position },
+                                enabled = {
+                                    position in PreflopRangeCatalog.availablePositions(ctx.selectedTableSize)
+                                },
                             ) {
-                                ctx.selectedSpot = PreflopSpot.UNOPENED
+                                if (position !in PreflopRangeCatalog.availablePositions(ctx.selectedTableSize)) {
+                                    return@selectorChip
+                                }
+                                ctx.selectedPosition = position
+                                if (
+                                    ctx.selectedSpot !in PreflopRangeCatalog.availableSpots(
+                                        position,
+                                        ctx.selectedTableSize,
+                                    )
+                                ) {
+                                    ctx.selectedSpot = PreflopSpot.UNOPENED
+                                }
+                                ctx.resetQuiz()
                             }
-                            ctx.resetQuiz()
                         }
                     }
-                }
 
-                ctx.sectionTitle(this@scroller, "前序动作")
-                View {
-                    attr {
-                        flexDirectionRow()
-                        flexWrapWrap()
-                        marginTop(10f)
-                        marginBottom(16f)
-                    }
-                    PreflopSpot.values().forEach { spot ->
-                        View {
-                            attr {
-                                val available = spot in PreflopRangeCatalog.availableSpots(
-                                    ctx.selectedPosition,
-                                    ctx.selectedTableSize,
-                                )
-                                height(34f)
-                                paddingLeft(12f)
-                                paddingRight(12f)
-                                marginRight(8f)
-                                marginBottom(8f)
-                                borderRadius(8f)
-                                allCenter()
-                                backgroundColor(
-                                    when {
-                                        !available -> DISABLED
-                                        ctx.selectedSpot == spot -> ACCENT
-                                        else -> SURFACE
-                                    }
-                                )
-                                opacity(if (available) 1f else 0.4f)
-                            }
-                            event {
-                                click {
-                                    if (
-                                        spot in PreflopRangeCatalog.availableSpots(
-                                            ctx.selectedPosition,
-                                            ctx.selectedTableSize,
-                                        )
-                                    ) {
-                                        ctx.selectedSpot = spot
-                                        ctx.resetQuiz()
-                                    }
-                                }
-                            }
-                            Text {
+                    ctx.sectionTitle(this@content, "前序动作")
+                    View {
+                        attr {
+                            flexDirectionRow()
+                            flexWrapWrap()
+                            marginTop(ctx.scaled(10f))
+                            marginBottom(ctx.scaled(16f))
+                        }
+                        PreflopSpot.values().forEach { spot ->
+                            View {
                                 attr {
-                                    text(spot.label)
-                                    color(if (ctx.selectedSpot == spot) BACKGROUND else Color.WHITE)
-                                    fontSize(12f)
+                                    val available = spot in PreflopRangeCatalog.availableSpots(
+                                        ctx.selectedPosition,
+                                        ctx.selectedTableSize,
+                                    )
+                                    height(ctx.scaled(34f))
+                                    paddingLeft(ctx.scaled(12f))
+                                    paddingRight(ctx.scaled(12f))
+                                    marginRight(ctx.scaled(8f))
+                                    marginBottom(ctx.scaled(8f))
+                                    borderRadius(ctx.scaled(8f))
+                                    allCenter()
+                                    backgroundColor(
+                                        when {
+                                            !available -> DISABLED
+                                            ctx.selectedSpot == spot -> ACCENT
+                                            else -> SURFACE
+                                        }
+                                    )
+                                    opacity(if (available) 1f else 0.4f)
+                                }
+                                event {
+                                    click {
+                                        if (
+                                            spot in PreflopRangeCatalog.availableSpots(
+                                                ctx.selectedPosition,
+                                                ctx.selectedTableSize,
+                                            )
+                                        ) {
+                                            ctx.selectedSpot = spot
+                                            ctx.resetQuiz()
+                                        }
+                                    }
+                                }
+                                Text {
+                                    attr {
+                                        text(spot.label)
+                                        color(if (ctx.selectedSpot == spot) BACKGROUND else Color.WHITE)
+                                        fontSize(ctx.scaled(12f))
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                ctx.rangeCard(this@scroller)
-                ctx.quizCard(this@scroller)
+                    ctx.rangeCard(this@content)
+                    ctx.quizCard(this@content)
+                }
             }
         }
     }
@@ -201,11 +207,12 @@ internal class AIPokerHomePage : Pager() {
         parent: com.tencent.kuikly.core.base.ViewContainer<*, *>,
         title: String,
     ) {
+        val ctx = this
         parent.Text {
             attr {
                 text(title)
                 color(SECONDARY_TEXT)
-                fontSize(12f)
+                fontSize(ctx.scaled(12f))
                 fontWeightMedium()
             }
         }
@@ -218,13 +225,14 @@ internal class AIPokerHomePage : Pager() {
         enabled: () -> Boolean = { true },
         onClick: () -> Unit,
     ) {
+        val ctx = this
         parent.View {
             attr {
-                width(52f)
-                height(38f)
-                marginRight(6f)
-                marginBottom(6f)
-                borderRadius(9f)
+                width(ctx.scaled(52f))
+                height(ctx.scaled(38f))
+                marginRight(ctx.scaled(6f))
+                marginBottom(ctx.scaled(6f))
+                borderRadius(ctx.scaled(9f))
                 allCenter()
                 backgroundColor(
                     when {
@@ -240,7 +248,7 @@ internal class AIPokerHomePage : Pager() {
                 attr {
                     text(title)
                     color(if (selected()) BACKGROUND else Color.WHITE)
-                    fontSize(12f)
+                    fontSize(ctx.scaled(12f))
                     fontWeightMedium()
                 }
             }
@@ -251,18 +259,18 @@ internal class AIPokerHomePage : Pager() {
         val ctx = this
         parent.View {
             attr {
-                padding(12f)
-                marginBottom(20f)
-                borderRadius(14f)
+                padding(ctx.scaled(12f))
+                marginBottom(ctx.scaled(20f))
+                borderRadius(ctx.scaled(14f))
                 backgroundColor(SURFACE)
             }
             Text {
                 attr {
                     text("牌局参数")
                     color(Color.WHITE)
-                    fontSize(15f)
+                    fontSize(ctx.scaled(15f))
                     fontWeightBold()
-                    marginBottom(12f)
+                    marginBottom(ctx.scaled(12f))
                 }
             }
             ctx.parameterRow(this, "人数", TableSize.values().map { it.label }) { index ->
@@ -331,31 +339,32 @@ internal class AIPokerHomePage : Pager() {
         selectedIndex: () -> Int = { selectedTableSize.ordinal },
         onSelect: (Int) -> Unit,
     ) {
+        val ctx = this
         parent.Text {
             attr {
                 text(label)
                 color(SECONDARY_TEXT)
-                fontSize(11f)
-                marginTop(4f)
-                marginBottom(7f)
+                fontSize(ctx.scaled(11f))
+                marginTop(ctx.scaled(4f))
+                marginBottom(ctx.scaled(7f))
             }
         }
         parent.View {
             attr {
                 flexDirectionRow()
                 flexWrapWrap()
-                marginBottom(8f)
+                marginBottom(ctx.scaled(8f))
             }
             options.forEachIndexed { index, option ->
                 View {
                     attr {
-                        height(30f)
-                        minWidth(58f)
-                        paddingLeft(10f)
-                        paddingRight(10f)
-                        marginRight(7f)
-                        marginBottom(6f)
-                        borderRadius(7f)
+                        height(ctx.scaled(30f))
+                        minWidth(ctx.scaled(58f))
+                        paddingLeft(ctx.scaled(10f))
+                        paddingRight(ctx.scaled(10f))
+                        marginRight(ctx.scaled(7f))
+                        marginBottom(ctx.scaled(6f))
+                        borderRadius(ctx.scaled(7f))
                         allCenter()
                         backgroundColor(if (selectedIndex() == index) ACCENT else DISABLED)
                     }
@@ -364,7 +373,7 @@ internal class AIPokerHomePage : Pager() {
                         attr {
                             text(option)
                             color(if (selectedIndex() == index) BACKGROUND else Color.WHITE)
-                            fontSize(11f)
+                            fontSize(ctx.scaled(11f))
                         }
                     }
                 }
@@ -376,21 +385,21 @@ internal class AIPokerHomePage : Pager() {
         val ctx = this
         parent.View {
             attr {
-                padding(12f)
-                borderRadius(14f)
+                padding(ctx.scaled(12f))
+                borderRadius(ctx.scaled(14f))
                 backgroundColor(SURFACE)
             }
             View {
                 attr {
                     flexDirectionRow()
                     justifyContentSpaceBetween()
-                    marginBottom(10f)
+                    marginBottom(ctx.scaled(10f))
                 }
                 Text {
                     attr {
                         text("${ctx.selectedPosition.label} · ${ctx.selectedSpot.label}")
                         color(Color.WHITE)
-                        fontSize(15f)
+                        fontSize(ctx.scaled(15f))
                         fontWeightBold()
                     }
                 }
@@ -398,11 +407,11 @@ internal class AIPokerHomePage : Pager() {
                     attr {
                         text("点击格子查看动作")
                         color(SECONDARY_TEXT)
-                        fontSize(10f)
+                        fontSize(ctx.scaled(10f))
                     }
                 }
             }
-            val gridWidth = ctx.pageData.pageViewWidth - 56f
+            val gridWidth = ctx.contentWidth - ctx.scaled(56f)
             val cellSize = gridWidth / 13f
             View grid@{
                 attr {
@@ -417,7 +426,7 @@ internal class AIPokerHomePage : Pager() {
             View legend@{
                 attr {
                     flexDirectionRow()
-                    marginTop(12f)
+                    marginTop(ctx.scaled(12f))
                 }
                 ctx.legendDot(this@legend, RAISE_COLOR, "加注")
                 ctx.legendDot(this@legend, CALL_COLOR, "跟注")
@@ -435,10 +444,10 @@ internal class AIPokerHomePage : Pager() {
         parent.View {
             attr {
                 val action = PreflopRangeCatalog.actionFor(ctx.currentScenario(), hand)
-                size(size - 1f, size - 1f)
-                marginRight(1f)
-                marginBottom(1f)
-                borderRadius(3f)
+                size(size - ctx.scaled(1f), size - ctx.scaled(1f))
+                marginRight(ctx.scaled(1f))
+                marginBottom(ctx.scaled(1f))
+                borderRadius(ctx.scaled(3f))
                 allCenter()
                 backgroundColor(ctx.colorFor(action))
             }
@@ -452,7 +461,7 @@ internal class AIPokerHomePage : Pager() {
                 attr {
                     text(hand.label)
                     color(Color.WHITE)
-                    fontSize(if (size >= 26f) 8f else 7f)
+                    fontSize(ctx.scaled(if (size >= ctx.scaled(26f)) 8f else 7f))
                     fontWeightMedium()
                 }
             }
@@ -464,21 +473,22 @@ internal class AIPokerHomePage : Pager() {
         color: Color,
         label: String,
     ) {
+        val ctx = this
         parent.View {
             attr {
                 flexDirectionRow()
                 alignItemsCenter()
-                marginRight(16f)
+                marginRight(ctx.scaled(16f))
             }
             View {
                 attr {
-                    size(8f, 8f)
-                    borderRadius(4f)
+                    size(ctx.scaled(8f), ctx.scaled(8f))
+                    borderRadius(ctx.scaled(4f))
                     backgroundColor(color)
-                    marginRight(5f)
+                    marginRight(ctx.scaled(5f))
                 }
             }
-            Text { attr { text(label); color(SECONDARY_TEXT); fontSize(11f) } }
+            Text { attr { text(label); color(SECONDARY_TEXT); fontSize(ctx.scaled(11f)) } }
         }
     }
 
@@ -486,9 +496,9 @@ internal class AIPokerHomePage : Pager() {
         val ctx = this
         parent.View {
             attr {
-                marginTop(16f)
-                padding(16f)
-                borderRadius(14f)
+                marginTop(ctx.scaled(16f))
+                padding(ctx.scaled(16f))
+                borderRadius(ctx.scaled(14f))
                 backgroundColor(SURFACE)
             }
             View {
@@ -500,7 +510,7 @@ internal class AIPokerHomePage : Pager() {
                     attr {
                         text("快速训练")
                         color(Color.WHITE)
-                        fontSize(17f)
+                        fontSize(ctx.scaled(17f))
                         fontWeightBold()
                     }
                 }
@@ -508,7 +518,7 @@ internal class AIPokerHomePage : Pager() {
                     attr {
                         text("${ctx.correctAnswers} / ${ctx.answeredQuestions}")
                         color(ACCENT)
-                        fontSize(13f)
+                        fontSize(ctx.scaled(13f))
                     }
                 }
             }
@@ -516,11 +526,11 @@ internal class AIPokerHomePage : Pager() {
                 attr {
                     text(PreflopRangeCatalog.hands[ctx.quizHandIndex].label)
                     color(Color.WHITE)
-                    fontSize(36f)
+                    fontSize(ctx.scaled(36f))
                     fontWeightBold()
                     textAlignCenter()
-                    marginTop(20f)
-                    marginBottom(18f)
+                    marginTop(ctx.scaled(20f))
+                    marginBottom(ctx.scaled(18f))
                 }
             }
             View {
@@ -529,9 +539,9 @@ internal class AIPokerHomePage : Pager() {
                     View {
                         attr {
                             flex(1f)
-                            height(42f)
-                            marginRight(8f)
-                            borderRadius(9f)
+                            height(ctx.scaled(42f))
+                            marginRight(ctx.scaled(8f))
+                            borderRadius(ctx.scaled(9f))
                             allCenter()
                             backgroundColor(ctx.colorFor(action))
                         }
@@ -540,7 +550,7 @@ internal class AIPokerHomePage : Pager() {
                             attr {
                                 text(action.label)
                                 color(Color.WHITE)
-                                fontSize(13f)
+                                fontSize(ctx.scaled(13f))
                                 fontWeightMedium()
                             }
                         }
@@ -551,16 +561,16 @@ internal class AIPokerHomePage : Pager() {
                 attr {
                     text(ctx.quizResult.ifEmpty { "选择这个场景下的动作" })
                     color(if (ctx.quizResult == "正确") ACCENT else SECONDARY_TEXT)
-                    fontSize(12f)
+                    fontSize(ctx.scaled(12f))
                     textAlignCenter()
-                    marginTop(14f)
+                    marginTop(ctx.scaled(14f))
                 }
             }
             View {
                 attr {
-                    height(36f)
-                    marginTop(12f)
-                    borderRadius(9f)
+                    height(ctx.scaled(36f))
+                    marginTop(ctx.scaled(12f))
+                    borderRadius(ctx.scaled(9f))
                     allCenter()
                     backgroundColor(DISABLED)
                 }
@@ -570,10 +580,15 @@ internal class AIPokerHomePage : Pager() {
                         ctx.quizResult = ""
                     }
                 }
-                Text { attr { text("下一题"); color(Color.WHITE); fontSize(12f) } }
+                Text { attr { text("下一题"); color(Color.WHITE); fontSize(ctx.scaled(12f)) } }
             }
         }
     }
+
+    private val contentWidth: Float
+        get() = minOf(pageData.pageViewWidth, MAX_CONTENT_WIDTH)
+
+    private fun scaled(value: Float): Float = value * contentWidth / DESIGN_WIDTH
 
     private fun colorFor(action: RangeAction): Color = when (action) {
         RangeAction.RAISE -> RAISE_COLOR
@@ -584,6 +599,8 @@ internal class AIPokerHomePage : Pager() {
     companion object {
         const val PAGE_NAME = "AIPokerHome"
 
+        private const val DESIGN_WIDTH = 375f
+        private const val MAX_CONTENT_WIDTH = 600f
         private val BACKGROUND = Color(0xFF0B1118.toInt())
         private val SURFACE = Color(0xFF17212B.toInt())
         private val DISABLED = Color(0xFF263341.toInt())
