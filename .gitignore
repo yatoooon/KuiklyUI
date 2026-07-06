@@ -13,6 +13,14 @@ local.properties
 *.js
 !demo/webpack.config.d/*.js
 !h5App/webpack.config.d/*.js
+!aipokerMiniApp/dist/app.js
+!aipokerMiniApp/dist/pages/**/*.js
+/aipokerMiniApp/dist/base.wxml
+/aipokerMiniApp/dist/comp.json
+/aipokerMiniApp/dist/comp.wxml
+/aipokerMiniApp/dist/custom-wrapper.json
+/aipokerMiniApp/dist/custom-wrapper.wxml
+/aipokerMiniApp/dist/utils.wxs
 node_modules
 Pods
 Pods/*
@@ -47,6 +55,8 @@ proto/**/*.kt
 .kotlin
 /compose/compose.podspec
 /core/core.podspec
+/aipoker/aipoker.podspec
+/aipokerIosApp/*.xcworkspace/
 /core-ksp/bin/
 .build
 

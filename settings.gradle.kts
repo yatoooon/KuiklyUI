@@ -16,6 +16,9 @@ val buildFileName = "build.2.1.21.gradle.kts"
 
 include(":androidApp")
 include(":demo")
+include(":aipoker")
+include(":aipokerAndroidApp")
+include(":aipokerMiniApp")
 
 include(":core-annotations")
 project(":core-annotations").buildFileName = buildFileName

@@ -1,0 +1,11 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "navigationBarTitleText": "AIPoker",
+    "backgroundColor": "#101820",
+    "enablePullDownRefresh": false
+  }
+}
