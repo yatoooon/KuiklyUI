@@ -48,6 +48,11 @@ kotlin {
                 implementation(project(":core-annotations"))
             }
         }
+        val commonTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
     }
 
     targets.withType<KotlinNativeTarget> {

@@ -7,6 +7,9 @@
 - [x] Add responsive 13x13 range matrix and legend.
 - [x] Apply width-based scaling, vertical scrolling, safe-area insets, and a wide-screen cap.
 - [x] Add action quiz and session score.
-- [ ] Replace sample thresholds with versioned solver-export data.
+- [x] Replace runtime strength thresholds with a versioned curated baseline chart.
+- [x] Reject unsupported strategy parameters and remove them from the training UI.
+- [x] Add range integrity and scenario regression tests.
+- [ ] Replace the curated baseline chart with versioned solver-export data.
 - [ ] Add mixed-frequency visualization and sampling.
 - [ ] Persist training history and spaced-repetition state.

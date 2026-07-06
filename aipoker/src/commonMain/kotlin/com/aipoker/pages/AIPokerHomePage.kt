@@ -3,6 +3,7 @@ package com.aipoker.pages
 import com.aipoker.preflop.GameFormat
 import com.aipoker.preflop.PreflopRangeCatalog
 import com.aipoker.preflop.PreflopScenario
+import com.aipoker.preflop.PreflopSelection
 import com.aipoker.preflop.PreflopSpot
 import com.aipoker.preflop.RangeAction
 import com.aipoker.preflop.StartingHand
@@ -21,14 +22,7 @@ import kotlin.random.Random
 @Page(AIPokerHomePage.PAGE_NAME, supportInLocal = true)
 internal class AIPokerHomePage : Pager() {
 
-    private var selectedPosition by observable(TablePosition.BTN)
-    private var selectedSpot by observable(PreflopSpot.UNOPENED)
-    private var selectedTableSize by observable(TableSize.SIX_MAX)
-    private var selectedGameFormat by observable(GameFormat.CASH)
-    private var selectedStackDepth by observable(100)
-    private var selectedAnteBb by observable(0f)
-    private var selectedRakePercent by observable(5)
-    private var selectedOpenSizeBb by observable(2.5f)
+    private var selection by observable(PreflopSelection())
     private var quizHandIndex by observable(Random.nextInt(PreflopRangeCatalog.hands.size))
     private var quizResult by observable("")
     private var answeredQuestions by observable(0)
@@ -66,8 +60,8 @@ internal class AIPokerHomePage : Pager() {
                     Text {
                         attr {
                             text(
-                                "${ctx.selectedTableSize.label} · ${ctx.selectedGameFormat.label} · " +
-                                    "${ctx.selectedStackDepth}BB · 示例范围"
+                                "${ctx.selectedTableSize.label} · 现金局 · 100BB · " +
+                                    PreflopRangeCatalog.DATA_LABEL
                             )
                             color(SECONDARY_TEXT)
                             fontSize(ctx.scaled(13f))
@@ -98,15 +92,7 @@ internal class AIPokerHomePage : Pager() {
                                 if (position !in PreflopRangeCatalog.availablePositions(ctx.selectedTableSize)) {
                                     return@selectorChip
                                 }
-                                ctx.selectedPosition = position
-                                if (
-                                    ctx.selectedSpot !in PreflopRangeCatalog.availableSpots(
-                                        position,
-                                        ctx.selectedTableSize,
-                                    )
-                                ) {
-                                    ctx.selectedSpot = PreflopSpot.UNOPENED
-                                }
+                                ctx.selection = ctx.selection.selectPosition(position)
                                 ctx.resetQuiz()
                             }
                         }
@@ -151,7 +137,7 @@ internal class AIPokerHomePage : Pager() {
                                                 ctx.selectedTableSize,
                                             )
                                         ) {
-                                            ctx.selectedSpot = spot
+                                            ctx.selection = ctx.selection.selectSpot(spot)
                                             ctx.resetQuiz()
                                         }
                                     }
@@ -196,12 +182,21 @@ internal class AIPokerHomePage : Pager() {
         heroPosition = selectedPosition,
         spot = selectedSpot,
         tableSize = selectedTableSize,
-        gameFormat = selectedGameFormat,
-        stackDepthBb = selectedStackDepth,
-        anteBb = selectedAnteBb,
-        rakePercent = selectedRakePercent,
-        openSizeBb = selectedOpenSizeBb,
+        gameFormat = GameFormat.CASH,
+        stackDepthBb = 100,
+        anteBb = 0f,
+        rakePercent = 5,
+        openSizeBb = 2.5f,
     )
+
+    private val selectedPosition: TablePosition
+        get() = selection.heroPosition
+
+    private val selectedSpot: PreflopSpot
+        get() = selection.spot
+
+    private val selectedTableSize: TableSize
+        get() = selection.tableSize
 
     private fun sectionTitle(
         parent: com.tencent.kuikly.core.base.ViewContainer<*, *>,
@@ -274,60 +269,16 @@ internal class AIPokerHomePage : Pager() {
                 }
             }
             ctx.parameterRow(this, "人数", TableSize.values().map { it.label }) { index ->
-                ctx.selectedTableSize = TableSize.values()[index]
-                val positions = PreflopRangeCatalog.availablePositions(ctx.selectedTableSize)
-                if (ctx.selectedPosition !in positions) ctx.selectedPosition = positions.first()
-                ctx.selectedSpot = PreflopSpot.UNOPENED
+                ctx.selection = ctx.selection.selectTableSize(TableSize.values()[index])
                 ctx.resetQuiz()
             }
-            ctx.parameterRow(
-                this,
-                "局型",
-                GameFormat.values().map { it.label },
-                selectedIndex = { ctx.selectedGameFormat.ordinal },
-            ) { index ->
-                ctx.selectedGameFormat = GameFormat.values()[index]
-                if (ctx.selectedGameFormat == GameFormat.TOURNAMENT) {
-                    ctx.selectedRakePercent = 0
-                    if (ctx.selectedAnteBb == 0f) ctx.selectedAnteBb = 0.1f
+            Text {
+                attr {
+                    text("基准：100BB · 无 Ante · 5% 抽水 · 2.5BB Open")
+                    color(SECONDARY_TEXT)
+                    fontSize(ctx.scaled(11f))
+                    marginTop(ctx.scaled(4f))
                 }
-                ctx.resetQuiz()
-            }
-            ctx.parameterRow(
-                this,
-                "有效筹码",
-                STACK_DEPTHS.map { "${it}BB" },
-                selectedIndex = { STACK_DEPTHS.indexOf(ctx.selectedStackDepth) },
-            ) { index ->
-                ctx.selectedStackDepth = STACK_DEPTHS[index]
-                ctx.resetQuiz()
-            }
-            ctx.parameterRow(
-                this,
-                "Ante",
-                ANTE_VALUES.map { if (it == 0f) "无" else "${it}BB" },
-                selectedIndex = { ANTE_VALUES.indexOf(ctx.selectedAnteBb) },
-            ) { index ->
-                ctx.selectedAnteBb = ANTE_VALUES[index]
-                ctx.resetQuiz()
-            }
-            ctx.parameterRow(
-                this,
-                "抽水",
-                RAKE_VALUES.map { if (it == 0) "无" else "$it%" },
-                selectedIndex = { RAKE_VALUES.indexOf(ctx.selectedRakePercent) },
-            ) { index ->
-                ctx.selectedRakePercent = RAKE_VALUES[index]
-                ctx.resetQuiz()
-            }
-            ctx.parameterRow(
-                this,
-                "Open 尺度",
-                OPEN_SIZES.map { "${it}BB" },
-                selectedIndex = { OPEN_SIZES.indexOf(ctx.selectedOpenSizeBb) },
-            ) { index ->
-                ctx.selectedOpenSizeBb = OPEN_SIZES[index]
-                ctx.resetQuiz()
             }
         }
     }
@@ -609,9 +560,5 @@ internal class AIPokerHomePage : Pager() {
         private val RAISE_COLOR = Color(0xFFE05A67.toInt())
         private val CALL_COLOR = Color(0xFF3E8DDE.toInt())
         private val FOLD_COLOR = Color(0xFF344250.toInt())
-        private val STACK_DEPTHS = listOf(20, 40, 60, 100, 150)
-        private val ANTE_VALUES = listOf(0f, 0.1f, 0.125f)
-        private val RAKE_VALUES = listOf(0, 3, 5)
-        private val OPEN_SIZES = listOf(2f, 2.2f, 2.5f, 3f)
     }
 }

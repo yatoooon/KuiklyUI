@@ -6,9 +6,14 @@ effective stack, ante, rake, open size, Hero position, and prior action.
 an action. The page does not contain range thresholds, so imported solver data can
 replace the catalog without changing UI code.
 
-The initial catalog is explicitly sample integration data, not solved GTO output.
-Production data must include source/version, stack depth, open size, rake model, action
-frequencies, and supported action history.
+The catalog uses versioned, explicit hand memberships instead of runtime hand-strength
+thresholds. The first curated chart supports six-max and nine-max cash games at 100BB,
+without ante, with 5% rake and a 2.5BB open size. Unsupported parameters are not exposed
+by the page and are rejected by the catalog.
+
+The curated chart is teaching reference data, not solved GTO output. Production data
+must include source/version, stack depth, open size, rake model, action frequencies,
+and supported action history.
 
 The page uses a 375dp design width and scales dimensions and typography from the
 available content width. Vertical overflow is handled by the root scroller. Content
