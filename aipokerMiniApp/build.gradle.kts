@@ -84,13 +84,19 @@ project.afterEvaluate {
 
     tasks.register("jsMiniAppDevelopmentWebpack") {
         group = "kuikly"
-        dependsOn("jsBrowserDevelopmentWebpack")
+        dependsOn(
+            "jsBrowserDevelopmentWebpack",
+            ":aipoker:jsBrowserDevelopmentWebpack",
+        )
         doLast { copyBusinessBundle("development") }
     }
 
     tasks.register("jsMiniAppProductionWebpack") {
         group = "kuikly"
-        dependsOn("jsBrowserProductionWebpack")
+        dependsOn(
+            "jsBrowserProductionWebpack",
+            ":aipoker:jsBrowserProductionWebpack",
+        )
         doLast { copyBusinessBundle("production") }
     }
 }
