@@ -150,6 +150,45 @@ class PreflopRangeCatalogTest {
         assertEquals(0, distribution.frequencyOf(RangeAction.CALL))
     }
 
+    @Test
+    fun curatedEdgeHandsExposeMixedFrequenciesWithoutChangingPrimaryAction() {
+        val distribution = PreflopRangeCatalog.distributionFor(
+            scenario(TablePosition.UTG, PreflopSpot.UNOPENED),
+            hand("A5s"),
+        )
+
+        assertEquals(RangeAction.RAISE, distribution.primaryAction)
+        assertEquals(6_000, distribution.frequencyOf(RangeAction.RAISE))
+        assertEquals(4_000, distribution.frequencyOf(RangeAction.FOLD))
+        assertEquals(RangeAction.RAISE, action(scenario(TablePosition.UTG, PreflopSpot.UNOPENED), "A5s"))
+    }
+
+    @Test
+    fun facingOpenEdgeCallsExposeMixedFrequencies() {
+        val distribution = PreflopRangeCatalog.distributionFor(
+            scenario(TablePosition.BB, PreflopSpot.VS_BTN_OPEN),
+            hand("A7o"),
+        )
+
+        assertEquals(RangeAction.CALL, distribution.primaryAction)
+        assertEquals(6_000, distribution.frequencyOf(RangeAction.CALL))
+        assertEquals(4_000, distribution.frequencyOf(RangeAction.FOLD))
+        assertEquals(RangeAction.CALL, action(scenario(TablePosition.BB, PreflopSpot.VS_BTN_OPEN), "A7o"))
+    }
+
+    @Test
+    fun facingOpenEdgeRaisesExposeMixedFrequencies() {
+        val distribution = PreflopRangeCatalog.distributionFor(
+            scenario(TablePosition.SB, PreflopSpot.VS_BTN_OPEN),
+            hand("A5s"),
+        )
+
+        assertEquals(RangeAction.RAISE, distribution.primaryAction)
+        assertEquals(6_000, distribution.frequencyOf(RangeAction.RAISE))
+        assertEquals(4_000, distribution.frequencyOf(RangeAction.FOLD))
+        assertEquals(RangeAction.RAISE, action(scenario(TablePosition.SB, PreflopSpot.VS_BTN_OPEN), "A5s"))
+    }
+
     private fun scenario(
         position: TablePosition,
         spot: PreflopSpot,

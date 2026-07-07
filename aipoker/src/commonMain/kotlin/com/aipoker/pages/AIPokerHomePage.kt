@@ -1,5 +1,6 @@
 package com.aipoker.pages
 
+import com.aipoker.preflop.ActionDistribution
 import com.aipoker.preflop.PreflopRangeCatalog
 import com.aipoker.preflop.PreflopSpot
 import com.aipoker.preflop.PreflopTrainingReducer
@@ -406,14 +407,24 @@ internal class AIPokerHomePage : Pager() {
         val ctx = this
         parent.View {
             attr {
-                val action = PreflopRangeCatalog.actionFor(ctx.currentScenario(), hand)
-                size(size - ctx.scaled(1f), size - ctx.scaled(1f))
+                val distribution = PreflopRangeCatalog.distributionFor(ctx.currentScenario(), hand)
+                val action = distribution.primaryAction
+                val cellSize = size - ctx.scaled(1f)
+                size(cellSize, cellSize)
                 marginRight(ctx.scaled(1f))
                 marginBottom(ctx.scaled(1f))
                 borderRadius(ctx.scaled(3f))
                 allCenter()
-                backgroundColor(ctx.colorFor(action))
-                accessibility("${hand.label}，${action.label}")
+                positionRelative()
+                overflow(true)
+                backgroundColor(
+                    if (ctx.isMixed(distribution)) {
+                        FOLD_COLOR
+                    } else {
+                        ctx.colorFor(action)
+                    }
+                )
+                accessibility("${hand.label}，${ctx.distributionDescription(distribution)}")
                 accessibilityRole(AccessibilityRole.BUTTON)
             }
             event {
@@ -424,12 +435,39 @@ internal class AIPokerHomePage : Pager() {
                     )
                 }
             }
+            ctx.actionSegments(this, hand, size - ctx.scaled(1f))
             Text {
                 attr {
                     text(hand.label)
                     color(Color.WHITE)
                     fontSize(ctx.scaled(if (size >= ctx.scaled(26f)) 8f else 7f))
                     fontWeightMedium()
+                }
+            }
+        }
+    }
+
+    private fun actionSegments(
+        parent: com.tencent.kuikly.core.base.ViewContainer<*, *>,
+        hand: StartingHand,
+        cellSize: Float,
+    ) {
+        val ctx = this
+        DISPLAY_ACTIONS.forEach { action ->
+            parent.View {
+                attr {
+                    val distribution = PreflopRangeCatalog.distributionFor(ctx.currentScenario(), hand)
+                    val segmentLeft = DISPLAY_ACTIONS
+                        .takeWhile { it != action }
+                        .sumOf { distribution.frequencyOf(it) }
+                        .toFloat() * cellSize / ActionDistribution.TOTAL_BASIS_POINTS
+                    val width = cellSize *
+                        distribution.frequencyOf(action) /
+                        ActionDistribution.TOTAL_BASIS_POINTS
+                    absolutePosition(top = 0f, left = segmentLeft)
+                    size(width, cellSize)
+                    backgroundColor(ctx.colorFor(action))
+                    touchEnable(false)
                 }
             }
         }
@@ -566,6 +604,9 @@ internal class AIPokerHomePage : Pager() {
         RangeAction.FOLD -> FOLD_COLOR
     }
 
+    private fun isMixed(distribution: ActionDistribution): Boolean =
+        distribution.frequenciesBasisPoints.size > 1
+
     private fun baselineDescription(): String {
         val parameters = PreflopRangeCatalog.metadata.parameters
         val ante = if (parameters.anteHundredthsBb == 0) {
@@ -582,9 +623,18 @@ internal class AIPokerHomePage : Pager() {
     private fun inspectedHandDescription(): String {
         val handIndex = trainingState.inspectedHandIndex ?: return "点击格子查看动作"
         val hand = PreflopRangeCatalog.hands[handIndex]
-        val action = PreflopRangeCatalog.actionFor(currentScenario(), hand)
-        return "${hand.label}：${action.label}"
+        val distribution = PreflopRangeCatalog.distributionFor(currentScenario(), hand)
+        return "${hand.label}：${distributionDescription(distribution)}"
     }
+
+    private fun distributionDescription(distribution: ActionDistribution): String =
+        DISPLAY_ACTIONS
+            .mapNotNull { action ->
+                distribution.frequencyOf(action)
+                    .takeIf { it > 0 }
+                    ?.let { "${action.label} ${formatBasisPoints(it)}%" }
+            }
+            .joinToString(" / ")
 
     private fun quizFeedback(): String = when (val quizState = trainingState.quizState) {
         QuizState.AwaitingAnswer -> "选择这个场景下的动作"
@@ -627,5 +677,10 @@ internal class AIPokerHomePage : Pager() {
         private val RAISE_COLOR = Color(0xFFE05A67.toInt())
         private val CALL_COLOR = Color(0xFF3E8DDE.toInt())
         private val FOLD_COLOR = Color(0xFF344250.toInt())
+        private val DISPLAY_ACTIONS = listOf(
+            RangeAction.RAISE,
+            RangeAction.CALL,
+            RangeAction.FOLD,
+        )
     }
 }
