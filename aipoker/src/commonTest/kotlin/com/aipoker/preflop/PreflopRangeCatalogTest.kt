@@ -19,7 +19,9 @@ class PreflopRangeCatalogTest {
         val baseline = scenario(TablePosition.BTN, PreflopSpot.UNOPENED)
         assertTrue(PreflopRangeCatalog.isSupported(baseline))
 
-        val unsupported = baseline.copy(stackDepthBb = 20)
+        val unsupported = baseline.copy(
+            parameters = baseline.parameters.copy(stackDepthBb = 20),
+        )
         assertFalse(PreflopRangeCatalog.isSupported(unsupported))
         assertFailsWith<IllegalArgumentException> {
             PreflopRangeCatalog.actionFor(unsupported, hand("AA"))
@@ -41,7 +43,8 @@ class PreflopRangeCatalogTest {
             spot = PreflopSpot.UNOPENED,
         )
 
-        val bigBlind = selection.selectPosition(TablePosition.BB)
+        val bigBlind = PreflopSelectionNormalizer(PreflopRangeCatalog)
+            .selectPosition(selection, TablePosition.BB)
 
         assertEquals(TablePosition.BB, bigBlind.heroPosition)
         assertFalse(bigBlind.spot == PreflopSpot.UNOPENED)
@@ -130,6 +133,21 @@ class PreflopRangeCatalogTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun pureCatalogActionsExposeFutureProofDistributions() {
+        val distribution = PreflopRangeCatalog.distributionFor(
+            scenario(TablePosition.BTN, PreflopSpot.UNOPENED),
+            hand("AA"),
+        )
+
+        assertEquals(RangeAction.RAISE, distribution.primaryAction)
+        assertEquals(
+            ActionDistribution.TOTAL_BASIS_POINTS,
+            distribution.frequencyOf(RangeAction.RAISE),
+        )
+        assertEquals(0, distribution.frequencyOf(RangeAction.CALL))
     }
 
     private fun scenario(

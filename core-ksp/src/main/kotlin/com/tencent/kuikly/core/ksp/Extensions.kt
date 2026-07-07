@@ -26,6 +26,10 @@ fun String.iosFamily(): Boolean {
     return contains("ios") || contains("macos") // [macOS] 支持 macOS 平台
 }
 
+fun String.jsFamily(): Boolean {
+    return contains("js")
+}
+
 fun String.androidJVMFamily(): Boolean {
     return contains("android")
 }

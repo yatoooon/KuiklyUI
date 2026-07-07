@@ -23,12 +23,14 @@ Production 产物：
 也可以只构建指定端：
 
 ```shell
+./aipoker/build-all.sh verify
 ./aipoker/build-all.sh android
 ./aipoker/build-all.sh ios
 ./aipoker/build-all.sh miniapp
 ```
 
-`android` 生成 Debug APK，`ios` 编译 iOS Simulator Arm64 共享代码，
+`verify` 会先运行领域与训练状态单元测试，再构建全部支持端，适合作为提交前
+门禁。`android` 生成 Debug APK，`ios` 编译 iOS Simulator Arm64 共享代码，
 `miniapp` 生成微信小程序 Production 产物。脚本任一端失败时立即停止并返回
 非零退出码。
 
@@ -58,18 +60,17 @@ open AIPoker.xcworkspace
 在 Xcode 中运行 `AIPoker` scheme。CocoaPods 会在构建时自动编译
 `AIPokerShared` Kotlin Framework。
 
-项目当前使用 Kotlin 1.7.x，iOS 的 CocoaPods 构建脚本会固定使用 JDK 17。
-修改 `Podfile` 后应重新执行 `pod install`，不要让 Xcode 使用 JDK 25
-执行 Gradle。
+仓库当前默认使用 Kotlin 2.1.21 和 Gradle 7.6.3。iOS 的 CocoaPods 构建脚本
+固定使用 JDK 17，避免 Xcode 环境中的新版本 JDK 与当前 Gradle 不兼容。
+修改 `Podfile` 后应重新执行 `pod install`。
 
-## 微信小程序我
+## 微信小程序
 
 构建小程序 Production 产物：
 
 ```shell
 ./gradlew :aipokerMiniApp:jsMiniAppProductionWebpack \
-  -PpageName=AIPokerHome \
-  -Pkuikly.useLocalKsp=false
+  -PpageName=AIPokerHome
 ```
 
 该任务会先执行 `:aipoker:jsBrowserProductionWebpack` 构建最新业务
@@ -100,7 +101,8 @@ Bundle，再将以下产物复制到小程序目录：
 - `safeAreaInsets` 使用端侧提供的实际值，不参与设计稿比例缩放。
 - 新页面和新增组件应复用同一适配方法，不按屏幕高度缩放，也不要硬编码设备尺寸。
 
-当前基准参数定义在
+当前布局适配参数定义在
 `AIPokerHomePage.kt` 的 `DESIGN_WIDTH`、`MAX_CONTENT_WIDTH`、`contentWidth`
-和 `scaled` 中。后续页面如需共用，应将它们提取到 `aipoker` 模块内的公共
-布局工具，而不是复制不同的换算规则。
+和 `scaled` 中。策略参数统一由 `PreflopStrategyProfiles` 提供，训练状态由
+`PreflopTrainingReducer` 管理。后续页面不得复制策略参数或在 UI 中直接维护
+答题状态。

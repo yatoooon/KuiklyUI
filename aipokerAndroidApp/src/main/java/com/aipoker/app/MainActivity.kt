@@ -2,6 +2,7 @@ package com.aipoker.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.util.Log
@@ -13,6 +14,7 @@ import com.tencent.kuikly.core.render.android.adapter.IKRLogAdapter
 import com.tencent.kuikly.core.render.android.adapter.IKRRouterAdapter
 import com.tencent.kuikly.core.render.android.adapter.IKRThreadAdapter
 import com.tencent.kuikly.core.render.android.adapter.KuiklyRenderAdapterManager
+import com.tencent.kuikly.core.render.android.css.ktx.toMap
 import com.tencent.kuikly.core.render.android.expand.KuiklyBaseView
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -31,7 +33,11 @@ class MainActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
         setContentView(kuiklyView)
-        kuiklyView.onAttach("", intent.getStringExtra(PAGE_NAME) ?: HOME_PAGE, emptyMap())
+        kuiklyView.onAttach(
+            "",
+            intent.getStringExtra(PAGE_NAME) ?: HOME_PAGE,
+            pageDataFromIntent(),
+        )
     }
 
     override fun onResume() {
@@ -49,16 +55,18 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun pageDataFromIntent(): Map<String, Any> {
+        val pageData = intent.getStringExtra(PAGE_DATA) ?: return emptyMap()
+        return runCatching { JSONObject(pageData).toMap() }
+            .onFailure { Log.e("AIPoker", "Invalid page data", it) }
+            .getOrDefault(emptyMap())
+    }
+
     private fun installAdapters() {
         KuiklyRenderAdapterManager.krLogAdapter = AppLogAdapter
         KuiklyRenderAdapterManager.krThreadAdapter = AppThreadAdapter
         KuiklyRenderAdapterManager.krRouterAdapter = AppRouterAdapter
         KuiklyRenderAdapterManager.krImageAdapter = EmptyImageAdapter
-    }
-
-    companion object {
-        private const val PAGE_NAME = "pageName"
-        private const val HOME_PAGE = "AIPokerHome"
     }
 }
 
@@ -77,8 +85,14 @@ private object AppThreadAdapter : IKRThreadAdapter {
 private object AppRouterAdapter : IKRRouterAdapter {
     override fun openPage(context: Context, pageName: String, pageData: JSONObject) {
         context.startActivity(
-            android.content.Intent(context, MainActivity::class.java)
-                .putExtra("pageName", pageName),
+            Intent(context, MainActivity::class.java)
+                .putExtra(PAGE_NAME, pageName)
+                .putExtra(PAGE_DATA, pageData.toString())
+                .apply {
+                    if (context !is Activity) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                },
         )
     }
 
@@ -88,7 +102,7 @@ private object AppRouterAdapter : IKRRouterAdapter {
 }
 
 private object EmptyImageAdapter : IKRImageAdapter {
-    @Suppress("DEPRECATION")
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun fetchDrawable(
         imageLoadOption: HRImageLoadOption,
         callback: (Drawable?) -> Unit,
@@ -96,3 +110,7 @@ private object EmptyImageAdapter : IKRImageAdapter {
         callback(null)
     }
 }
+
+private const val PAGE_NAME = "pageName"
+private const val PAGE_DATA = "pageData"
+private const val HOME_PAGE = "AIPokerHome"

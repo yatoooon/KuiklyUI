@@ -50,48 +50,14 @@ data class PreflopScenario(
     val heroPosition: TablePosition,
     val spot: PreflopSpot,
     val tableSize: TableSize = TableSize.SIX_MAX,
-    val gameFormat: GameFormat = GameFormat.CASH,
-    val stackDepthBb: Int = 100,
-    val anteBb: Float = 0f,
-    val rakePercent: Int = 5,
-    val openSizeBb: Float = 2.5f,
+    val parameters: StrategyParameters = PreflopStrategyProfiles.CASH_100_BB,
 )
 
 internal data class PreflopSelection(
     val tableSize: TableSize = TableSize.SIX_MAX,
     val heroPosition: TablePosition = TablePosition.BTN,
     val spot: PreflopSpot = PreflopSpot.UNOPENED,
-) {
-    fun selectTableSize(tableSize: TableSize): PreflopSelection {
-        val positions = PreflopRangeCatalog.availablePositions(tableSize)
-        val position = heroPosition.takeIf { it in positions } ?: positions.first()
-        return normalized(tableSize, position, spot)
-    }
-
-    fun selectPosition(position: TablePosition): PreflopSelection {
-        require(position in PreflopRangeCatalog.availablePositions(tableSize)) {
-            "$position is unavailable at $tableSize"
-        }
-        return normalized(tableSize, position, spot)
-    }
-
-    fun selectSpot(spot: PreflopSpot): PreflopSelection {
-        require(spot in PreflopRangeCatalog.availableSpots(heroPosition, tableSize)) {
-            "$spot is unavailable for $heroPosition at $tableSize"
-        }
-        return copy(spot = spot)
-    }
-
-    private fun normalized(
-        tableSize: TableSize,
-        position: TablePosition,
-        preferredSpot: PreflopSpot,
-    ): PreflopSelection {
-        val spots = PreflopRangeCatalog.availableSpots(position, tableSize)
-        val spot = preferredSpot.takeIf { it in spots } ?: spots.first()
-        return PreflopSelection(tableSize, position, spot)
-    }
-}
+)
 
 /**
  * Versioned teaching ranges for a single documented baseline.
@@ -100,17 +66,21 @@ internal data class PreflopSelection(
  * curated reference data, not solver output. Add a separately versioned chart before enabling a
  * different stack depth, ante, rake model, open size, or game format.
  */
-object PreflopRangeCatalog {
+object PreflopRangeCatalog : PreflopStrategyRepository {
     const val DATA_VERSION = "curated-cash-100bb-v1"
     const val DATA_LABEL = "教学参考 v1"
 
-    private const val BASELINE_STACK_DEPTH_BB = 100
-    private const val BASELINE_RAKE_PERCENT = 5
-    private const val BASELINE_OPEN_SIZE_BB = 2.5f
+    override val metadata = StrategyMetadata(
+        id = "aipoker.preflop.curated.cash.100bb",
+        version = DATA_VERSION,
+        displayName = DATA_LABEL,
+        source = "AIPoker curated teaching baseline",
+        parameters = PreflopStrategyProfiles.CASH_100_BB,
+    )
 
     private val ranks = listOf("A", "K", "Q", "J", "T", "9", "8", "7", "6", "5", "4", "3", "2")
 
-    val hands: List<StartingHand> = buildList {
+    override val hands: List<StartingHand> = buildList {
         ranks.indices.forEach { row ->
             ranks.indices.forEach { column ->
                 val label = when {
@@ -199,57 +169,96 @@ object PreflopRangeCatalog {
             "98s 97s 87s 76s 65s",
     )
 
-    fun isSupported(scenario: PreflopScenario): Boolean =
-        scenario.gameFormat == GameFormat.CASH &&
-            scenario.stackDepthBb == BASELINE_STACK_DEPTH_BB &&
-            scenario.anteBb == 0f &&
-            scenario.rakePercent == BASELINE_RAKE_PERCENT &&
-            scenario.openSizeBb == BASELINE_OPEN_SIZE_BB &&
-            scenario.heroPosition in availablePositions(scenario.tableSize) &&
-            scenario.spot in availableSpots(scenario.heroPosition, scenario.tableSize)
-
-    fun availablePositions(tableSize: TableSize): List<TablePosition> = when (tableSize) {
-        TableSize.SIX_MAX -> listOf(
+    private val positionsByTableSize = mapOf(
+        TableSize.SIX_MAX to listOf(
             TablePosition.UTG,
             TablePosition.HJ,
             TablePosition.CO,
             TablePosition.BTN,
             TablePosition.SB,
             TablePosition.BB,
-        )
-        TableSize.NINE_MAX -> TablePosition.values().toList()
+        ),
+        TableSize.NINE_MAX to TablePosition.values().toList(),
+    )
+
+    private val openSpotByPosition = mapOf(
+        TablePosition.UTG to PreflopSpot.VS_UTG_OPEN,
+        TablePosition.UTG_1 to PreflopSpot.VS_UTG_1_OPEN,
+        TablePosition.UTG_2 to PreflopSpot.VS_UTG_2_OPEN,
+        TablePosition.LJ to PreflopSpot.VS_LJ_OPEN,
+        TablePosition.HJ to PreflopSpot.VS_HJ_OPEN,
+        TablePosition.CO to PreflopSpot.VS_CO_OPEN,
+        TablePosition.BTN to PreflopSpot.VS_BTN_OPEN,
+        TablePosition.SB to PreflopSpot.VS_SB_OPEN,
+    )
+
+    private val spotsByPosition = buildMap {
+        positionsByTableSize.forEach { (tableSize, positionOrder) ->
+            positionOrder.forEachIndexed { heroIndex, position ->
+                val facingEarlierOpen = positionOrder.take(heroIndex).mapNotNull(openSpotByPosition::get)
+                val spots = if (position == TablePosition.BB) {
+                    facingEarlierOpen
+                } else {
+                    listOf(PreflopSpot.UNOPENED) + facingEarlierOpen
+                }
+                put(ChartPosition(tableSize, position), spots)
+            }
+        }
     }
 
-    fun availableSpots(
+    private val chartsByScenario by lazy {
+        buildMap {
+            positionsByTableSize.forEach { (tableSize, positions) ->
+                positions.forEach { position ->
+                    availableSpots(position, tableSize).forEach { spot ->
+                        val key = ChartKey(tableSize, position, spot)
+                        put(key, createChart(key))
+                    }
+                }
+            }
+        }
+    }
+
+    override fun isSupported(scenario: PreflopScenario): Boolean =
+        scenario.parameters == metadata.parameters &&
+            ChartKey(scenario.tableSize, scenario.heroPosition, scenario.spot) in chartsByScenario
+
+    override fun availablePositions(tableSize: TableSize): List<TablePosition> =
+        positionsByTableSize.getValue(tableSize)
+
+    override fun availableSpots(
         position: TablePosition,
-        tableSize: TableSize = TableSize.SIX_MAX,
-    ): List<PreflopSpot> {
-        val positionOrder = availablePositions(tableSize)
-        val openSpotByPosition = mapOf(
-            TablePosition.UTG to PreflopSpot.VS_UTG_OPEN,
-            TablePosition.UTG_1 to PreflopSpot.VS_UTG_1_OPEN,
-            TablePosition.UTG_2 to PreflopSpot.VS_UTG_2_OPEN,
-            TablePosition.LJ to PreflopSpot.VS_LJ_OPEN,
-            TablePosition.HJ to PreflopSpot.VS_HJ_OPEN,
-            TablePosition.CO to PreflopSpot.VS_CO_OPEN,
-            TablePosition.BTN to PreflopSpot.VS_BTN_OPEN,
-            TablePosition.SB to PreflopSpot.VS_SB_OPEN,
-        )
-        val heroIndex = positionOrder.indexOf(position)
-        if (heroIndex < 0) return emptyList()
-        val facingEarlierOpen = positionOrder.take(heroIndex).mapNotNull { openSpotByPosition[it] }
-        return if (position == TablePosition.BB) {
-            facingEarlierOpen
-        } else {
-            listOf(PreflopSpot.UNOPENED) + facingEarlierOpen
+        tableSize: TableSize,
+    ): List<PreflopSpot> = spotsByPosition[ChartPosition(tableSize, position)].orEmpty()
+
+    override fun distributionFor(
+        scenario: PreflopScenario,
+        hand: StartingHand,
+    ): ActionDistribution = ActionDistribution.pure(actionFor(scenario, hand))
+
+    override fun actionFor(
+        scenario: PreflopScenario,
+        hand: StartingHand,
+    ): RangeAction {
+        require(hand.label in handLabels) { "Unknown starting hand: ${hand.label}" }
+        require(scenario.parameters == metadata.parameters) {
+            "Unsupported preflop parameters for $DATA_VERSION: ${scenario.parameters}"
         }
+        val chart = chartsByScenario[
+            ChartKey(scenario.tableSize, scenario.heroPosition, scenario.spot)
+        ] ?: throw IllegalArgumentException(
+            "Unsupported preflop scenario for $DATA_VERSION: $scenario"
+        )
+        return chart.actionFor(hand)
     }
 
-    fun actionFor(scenario: PreflopScenario, hand: StartingHand): RangeAction {
-        require(isSupported(scenario)) {
-            "Unsupported preflop scenario for $DATA_VERSION: $scenario"
-        }
-        val chart = if (scenario.spot == PreflopSpot.UNOPENED) {
+    private fun createChart(key: ChartKey): ActionChart {
+        val scenario = PreflopScenario(
+            heroPosition = key.heroPosition,
+            spot = key.spot,
+            tableSize = key.tableSize,
+        )
+        return if (scenario.spot == PreflopSpot.UNOPENED) {
             val charts = when (scenario.tableSize) {
                 TableSize.SIX_MAX -> sixMaxUnopened
                 TableSize.NINE_MAX -> nineMaxUnopened
@@ -258,7 +267,6 @@ object PreflopRangeCatalog {
         } else {
             responseChart(scenario)
         }
-        return chart.actionFor(hand)
     }
 
     private fun responseChart(scenario: PreflopScenario): ActionChart {
@@ -364,4 +372,15 @@ object PreflopRangeCatalog {
             }
         }
     }
+
+    private data class ChartPosition(
+        val tableSize: TableSize,
+        val heroPosition: TablePosition,
+    )
+
+    private data class ChartKey(
+        val tableSize: TableSize,
+        val heroPosition: TablePosition,
+        val spot: PreflopSpot,
+    )
 }

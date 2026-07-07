@@ -1,32 +1,29 @@
 package com.aipoker.pages
 
-import com.aipoker.preflop.GameFormat
 import com.aipoker.preflop.PreflopRangeCatalog
-import com.aipoker.preflop.PreflopScenario
-import com.aipoker.preflop.PreflopSelection
 import com.aipoker.preflop.PreflopSpot
+import com.aipoker.preflop.PreflopTrainingReducer
+import com.aipoker.preflop.QuizState
 import com.aipoker.preflop.RangeAction
 import com.aipoker.preflop.StartingHand
 import com.aipoker.preflop.TablePosition
 import com.aipoker.preflop.TableSize
+import com.aipoker.preflop.toScenario
 import com.tencent.kuikly.core.annotations.Page
 import com.tencent.kuikly.core.base.Color
 import com.tencent.kuikly.core.base.ViewBuilder
+import com.tencent.kuikly.core.base.attr.AccessibilityRole
 import com.tencent.kuikly.core.pager.Pager
 import com.tencent.kuikly.core.reactive.handler.observable
 import com.tencent.kuikly.core.views.Scroller
 import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.View
-import kotlin.random.Random
 
 @Page(AIPokerHomePage.PAGE_NAME, supportInLocal = true)
 internal class AIPokerHomePage : Pager() {
 
-    private var selection by observable(PreflopSelection())
-    private var quizHandIndex by observable(Random.nextInt(PreflopRangeCatalog.hands.size))
-    private var quizResult by observable("")
-    private var answeredQuestions by observable(0)
-    private var correctAnswers by observable(0)
+    private val trainingReducer = PreflopTrainingReducer(PreflopRangeCatalog)
+    private var trainingState by observable(trainingReducer.initialState())
 
     override fun body(): ViewBuilder {
         val ctx = this
@@ -60,8 +57,10 @@ internal class AIPokerHomePage : Pager() {
                     Text {
                         attr {
                             text(
-                                "${ctx.selectedTableSize.label} · 现金局 · 100BB · " +
-                                    PreflopRangeCatalog.DATA_LABEL
+                                "${ctx.selectedTableSize.label} · " +
+                                    "${PreflopRangeCatalog.metadata.parameters.gameFormat.label} · " +
+                                    "${PreflopRangeCatalog.metadata.parameters.stackDepthBb}BB · " +
+                                    PreflopRangeCatalog.metadata.displayName
                             )
                             color(SECONDARY_TEXT)
                             fontSize(ctx.scaled(13f))
@@ -92,8 +91,10 @@ internal class AIPokerHomePage : Pager() {
                                 if (position !in PreflopRangeCatalog.availablePositions(ctx.selectedTableSize)) {
                                     return@selectorChip
                                 }
-                                ctx.selection = ctx.selection.selectPosition(position)
-                                ctx.resetQuiz()
+                                ctx.trainingState = ctx.trainingReducer.selectPosition(
+                                    ctx.trainingState,
+                                    position,
+                                )
                             }
                         }
                     }
@@ -128,6 +129,15 @@ internal class AIPokerHomePage : Pager() {
                                         }
                                     )
                                     opacity(if (available) 1f else 0.4f)
+                                    accessibility(
+                                        "${spot.label}，" +
+                                            if (available) {
+                                                if (ctx.selectedSpot == spot) "已选择" else "可选择"
+                                            } else {
+                                                "不可选择"
+                                            }
+                                    )
+                                    accessibilityRole(AccessibilityRole.BUTTON)
                                 }
                                 event {
                                     click {
@@ -137,8 +147,10 @@ internal class AIPokerHomePage : Pager() {
                                                 ctx.selectedTableSize,
                                             )
                                         ) {
-                                            ctx.selection = ctx.selection.selectSpot(spot)
-                                            ctx.resetQuiz()
+                                            ctx.trainingState = ctx.trainingReducer.selectSpot(
+                                                ctx.trainingState,
+                                                spot,
+                                            )
                                         }
                                     }
                                 }
@@ -160,43 +172,20 @@ internal class AIPokerHomePage : Pager() {
         }
     }
 
-    private fun resetQuiz() {
-        quizHandIndex = Random.nextInt(PreflopRangeCatalog.hands.size)
-        quizResult = ""
-    }
-
     private fun submitAnswer(answer: RangeAction) {
-        if (quizResult.isNotEmpty()) return
-        val hand = PreflopRangeCatalog.hands[quizHandIndex]
-        val expected = PreflopRangeCatalog.actionFor(currentScenario(), hand)
-        answeredQuestions += 1
-        if (answer == expected) {
-            correctAnswers += 1
-            quizResult = "正确"
-        } else {
-            quizResult = "正确答案：${expected.label}"
-        }
+        trainingState = trainingReducer.submitAnswer(trainingState, answer)
     }
 
-    private fun currentScenario() = PreflopScenario(
-        heroPosition = selectedPosition,
-        spot = selectedSpot,
-        tableSize = selectedTableSize,
-        gameFormat = GameFormat.CASH,
-        stackDepthBb = 100,
-        anteBb = 0f,
-        rakePercent = 5,
-        openSizeBb = 2.5f,
-    )
+    private fun currentScenario() = trainingState.selection.toScenario()
 
     private val selectedPosition: TablePosition
-        get() = selection.heroPosition
+        get() = trainingState.selection.heroPosition
 
     private val selectedSpot: PreflopSpot
-        get() = selection.spot
+        get() = trainingState.selection.spot
 
     private val selectedTableSize: TableSize
-        get() = selection.tableSize
+        get() = trainingState.selection.tableSize
 
     private fun sectionTitle(
         parent: com.tencent.kuikly.core.base.ViewContainer<*, *>,
@@ -237,6 +226,17 @@ internal class AIPokerHomePage : Pager() {
                     }
                 )
                 opacity(if (enabled()) 1f else 0.35f)
+                accessibility(
+                    "$title，" +
+                        if (!enabled()) {
+                            "不可选择"
+                        } else if (selected()) {
+                            "已选择"
+                        } else {
+                            "可选择"
+                        }
+                )
+                accessibilityRole(AccessibilityRole.BUTTON)
             }
             event { click { onClick() } }
             Text {
@@ -269,12 +269,14 @@ internal class AIPokerHomePage : Pager() {
                 }
             }
             ctx.parameterRow(this, "人数", TableSize.values().map { it.label }) { index ->
-                ctx.selection = ctx.selection.selectTableSize(TableSize.values()[index])
-                ctx.resetQuiz()
+                ctx.trainingState = ctx.trainingReducer.selectTableSize(
+                    ctx.trainingState,
+                    TableSize.values()[index],
+                )
             }
             Text {
                 attr {
-                    text("基准：100BB · 无 Ante · 5% 抽水 · 2.5BB Open")
+                    text(ctx.baselineDescription())
                     color(SECONDARY_TEXT)
                     fontSize(ctx.scaled(11f))
                     marginTop(ctx.scaled(4f))
@@ -318,6 +320,8 @@ internal class AIPokerHomePage : Pager() {
                         borderRadius(ctx.scaled(7f))
                         allCenter()
                         backgroundColor(if (selectedIndex() == index) ACCENT else DISABLED)
+                        accessibility("$option，${if (selectedIndex() == index) "已选择" else "可选择"}")
+                        accessibilityRole(AccessibilityRole.BUTTON)
                     }
                     event { click { onSelect(index) } }
                     Text {
@@ -383,6 +387,14 @@ internal class AIPokerHomePage : Pager() {
                 ctx.legendDot(this@legend, CALL_COLOR, "跟注")
                 ctx.legendDot(this@legend, FOLD_COLOR, "弃牌")
             }
+            Text {
+                attr {
+                    text(ctx.inspectedHandDescription())
+                    color(SECONDARY_TEXT)
+                    fontSize(ctx.scaled(11f))
+                    marginTop(ctx.scaled(10f))
+                }
+            }
         }
     }
 
@@ -401,11 +413,15 @@ internal class AIPokerHomePage : Pager() {
                 borderRadius(ctx.scaled(3f))
                 allCenter()
                 backgroundColor(ctx.colorFor(action))
+                accessibility("${hand.label}，${action.label}")
+                accessibilityRole(AccessibilityRole.BUTTON)
             }
             event {
                 click {
-                    ctx.quizHandIndex = hand.row * 13 + hand.column
-                    ctx.quizResult = PreflopRangeCatalog.actionFor(ctx.currentScenario(), hand).label
+                    ctx.trainingState = ctx.trainingReducer.inspectHand(
+                        ctx.trainingState,
+                        hand.row * 13 + hand.column,
+                    )
                 }
             }
             Text {
@@ -467,7 +483,7 @@ internal class AIPokerHomePage : Pager() {
                 }
                 Text {
                     attr {
-                        text("${ctx.correctAnswers} / ${ctx.answeredQuestions}")
+                        text("${ctx.trainingState.score.correct} / ${ctx.trainingState.score.answered}")
                         color(ACCENT)
                         fontSize(ctx.scaled(13f))
                     }
@@ -475,7 +491,7 @@ internal class AIPokerHomePage : Pager() {
             }
             Text {
                 attr {
-                    text(PreflopRangeCatalog.hands[ctx.quizHandIndex].label)
+                    text(PreflopRangeCatalog.hands[ctx.trainingState.quizHandIndex].label)
                     color(Color.WHITE)
                     fontSize(ctx.scaled(36f))
                     fontWeightBold()
@@ -495,6 +511,8 @@ internal class AIPokerHomePage : Pager() {
                             borderRadius(ctx.scaled(9f))
                             allCenter()
                             backgroundColor(ctx.colorFor(action))
+                            accessibility("选择${action.label}")
+                            accessibilityRole(AccessibilityRole.BUTTON)
                         }
                         event { click { ctx.submitAnswer(action) } }
                         Text {
@@ -510,8 +528,8 @@ internal class AIPokerHomePage : Pager() {
             }
             Text {
                 attr {
-                    text(ctx.quizResult.ifEmpty { "选择这个场景下的动作" })
-                    color(if (ctx.quizResult == "正确") ACCENT else SECONDARY_TEXT)
+                    text(ctx.quizFeedback())
+                    color(if (ctx.isQuizAnswerCorrect()) ACCENT else SECONDARY_TEXT)
                     fontSize(ctx.scaled(12f))
                     textAlignCenter()
                     marginTop(ctx.scaled(14f))
@@ -524,11 +542,12 @@ internal class AIPokerHomePage : Pager() {
                     borderRadius(ctx.scaled(9f))
                     allCenter()
                     backgroundColor(DISABLED)
+                    accessibility("下一题")
+                    accessibilityRole(AccessibilityRole.BUTTON)
                 }
                 event {
                     click {
-                        ctx.quizHandIndex = Random.nextInt(PreflopRangeCatalog.hands.size)
-                        ctx.quizResult = ""
+                        ctx.trainingState = ctx.trainingReducer.nextQuestion(ctx.trainingState)
                     }
                 }
                 Text { attr { text("下一题"); color(Color.WHITE); fontSize(ctx.scaled(12f)) } }
@@ -546,6 +565,54 @@ internal class AIPokerHomePage : Pager() {
         RangeAction.CALL -> CALL_COLOR
         RangeAction.FOLD -> FOLD_COLOR
     }
+
+    private fun baselineDescription(): String {
+        val parameters = PreflopRangeCatalog.metadata.parameters
+        val ante = if (parameters.anteHundredthsBb == 0) {
+            "无 Ante"
+        } else {
+            "${formatHundredths(parameters.anteHundredthsBb)}BB Ante"
+        }
+        return "基准：${parameters.stackDepthBb}BB · " +
+            "$ante · " +
+            "${formatBasisPoints(parameters.rakeBasisPoints)}% 抽水 · " +
+            "${formatHundredths(parameters.openSizeHundredthsBb)}BB Open"
+    }
+
+    private fun inspectedHandDescription(): String {
+        val handIndex = trainingState.inspectedHandIndex ?: return "点击格子查看动作"
+        val hand = PreflopRangeCatalog.hands[handIndex]
+        val action = PreflopRangeCatalog.actionFor(currentScenario(), hand)
+        return "${hand.label}：${action.label}"
+    }
+
+    private fun quizFeedback(): String = when (val quizState = trainingState.quizState) {
+        QuizState.AwaitingAnswer -> "选择这个场景下的动作"
+        is QuizState.Answered -> if (quizState.selected == quizState.expected) {
+            "正确"
+        } else {
+            "正确答案：${quizState.expected.label}"
+        }
+    }
+
+    private fun isQuizAnswerCorrect(): Boolean =
+        (trainingState.quizState as? QuizState.Answered)?.let {
+            it.selected == it.expected
+        } == true
+
+    private fun formatHundredths(value: Int): String =
+        if (value % 100 == 0) {
+            (value / 100).toString()
+        } else {
+            "${value / 100}.${(value % 100).toString().padStart(2, '0').trimEnd('0')}"
+        }
+
+    private fun formatBasisPoints(value: Int): String =
+        if (value % 100 == 0) {
+            (value / 100).toString()
+        } else {
+            "${value / 100}.${(value % 100).toString().padStart(2, '0').trimEnd('0')}"
+        }
 
     companion object {
         const val PAGE_NAME = "AIPokerHome"

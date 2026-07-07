@@ -21,13 +21,15 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.squareup.kotlinpoet.FileSpec
 import com.tencent.kuikly.core.annotations.Page
 import impl.AndroidTargetEntryBuilder
-import impl.KuiklyCoreAbsEntryBuilder
 import impl.IOSTargetEntryBuilder
+import impl.JSTargetEntryBuilder
+import impl.KuiklyCoreAbsEntryBuilder
 import impl.OhOsTargetEntryBuilder
 import impl.OhOsTargetMultiEntryBuilder
 import impl.PageInfo
 import impl.submodule.AndroidMultiEntryBuilder
 import impl.submodule.IOSMultiTargetEntryBuilder
+import impl.submodule.JSMultiEntryBuilder
 
 /**
  * Created by kam on 2022/6/19.
@@ -132,6 +134,13 @@ class CoreProcessor(
                     IOSMultiTargetEntryBuilder(caughtException, isMainModule, subModules, moduleId)
                 } else {
                     IOSTargetEntryBuilder(caughtException)
+                }
+            }
+            outputSourceSet.jsFamily() -> {
+                if (enableMultiModule) {
+                    JSMultiEntryBuilder(caughtException, isMainModule, subModules, moduleId)
+                } else {
+                    JSTargetEntryBuilder(caughtException)
                 }
             }
             outputSourceSet.ohosFamily() -> {

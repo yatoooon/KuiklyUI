@@ -10,6 +10,9 @@
 - [x] Replace runtime strength thresholds with a versioned curated baseline chart.
 - [x] Reject unsupported strategy parameters and remove them from the training UI.
 - [x] Add range integrity and scenario regression tests.
+- [x] Add a strategy repository contract with fixed-point parameters and action distributions.
+- [x] Move selection and quiz behavior into a pure, testable training reducer.
+- [x] Make the local KSP generate the correct JS entry point.
 - [ ] Replace the curated baseline chart with versioned solver-export data.
 - [ ] Add mixed-frequency visualization and sampling.
 - [ ] Persist training history and spaced-repetition state.
